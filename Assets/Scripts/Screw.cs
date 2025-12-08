@@ -67,7 +67,6 @@ public class Screw : MonoBehaviour
     }
 
     public void SetPositionTopToRod(bool selected){
-        Debug.Log("Set Position Top To Rod: " + selected);
         if (selected){
             this.transform.position += Vector3.up;
         }else{
@@ -224,18 +223,14 @@ public class Screw : MonoBehaviour
     }
 
     public void SetOriginPostion(){
-        Debug.Log("Set Current originPostion: " + originPostion);
         if (originPostion == Vector3.zero){
             originPostion = this.transform.position;
         } 
-        Debug.Log("Set Current originPostion: " + originPostion);
     }
 
      public void ResetOriginPostion(){
-        Debug.Log("Reset Current originPostion: " + originPostion);
         if (originPostion != Vector3.zero){
             this.transform.position = originPostion;
         }
-        Debug.Log("Reset Current originPostion: " + this.transform.position);
     }
 }

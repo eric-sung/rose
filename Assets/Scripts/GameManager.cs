@@ -330,7 +330,7 @@ public class GameManager : MonoBehaviour
     public void RecordMove(List<Screw> movedScrews, ScrewRod sourceRod, ScrewRod targetRod)
     {
         MoveRecord record = new MoveRecord(movedScrews, sourceRod, targetRod, movesLeft);
-        moveHistory.Push(record);
+        moveHistory.Push(record); 
 
         // 限制历史记录数量
         if (moveHistory.Count > maxUndoSteps)
@@ -399,7 +399,7 @@ public class GameManager : MonoBehaviour
             ScrewData screwData = record.movedScrews[i];
 
             // 在当前螺丝杆上找到对应的螺丝
-            Screw screw = FindScrewByData(currentRod, screwData);
+            Screw screw = currentRod.GetTopScrew();
             if (screw != null)
             {
                 screwsToUndo.Add(screw);
@@ -417,6 +417,7 @@ public class GameManager : MonoBehaviour
         for (int i = 0; i < screwsToUndo.Count; i++)
         {
             Screw screw = screwsToUndo[i];
+            // Debug.Log($"回退移动螺丝: {screw.GetColorName()}");
 
             // 计算目标位置
             int targetPosition = originalRod.GetScrewCount();

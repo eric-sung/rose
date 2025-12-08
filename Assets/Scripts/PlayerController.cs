@@ -238,7 +238,6 @@ public class PlayerController : MonoBehaviour
             }
         }
 
-        Debug.Log("is move: " + isMove);
 
         if (selectedScrew!= null&&!isMove) {
             selectedScrew.SetPositionTopToRod(false);
