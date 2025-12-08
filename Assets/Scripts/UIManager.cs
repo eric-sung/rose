@@ -24,6 +24,7 @@ public class UIManager : MonoBehaviour
     public Button menuButton;
     public Button pauseButton;
     public Button startButton;
+    public Button undoButton;
     
     [Header("Level Complete UI")]
     public TextMeshProUGUI levelCompleteScoreText;
@@ -72,7 +73,12 @@ public class UIManager : MonoBehaviour
         {
             startButton.onClick.AddListener(OnStartButtonClicked);
         }
-        
+
+        if (undoButton != null)
+        {
+            undoButton.onClick.AddListener(OnUndoButtonClicked);
+        }
+
         if (nextLevelButton != null)
         {
             nextLevelButton.onClick.AddListener(OnNextLevelButtonClicked);
@@ -328,6 +334,12 @@ public class UIManager : MonoBehaviour
     {
         SceneManager.LoadScene("GameScene");
     }
+
+    private void OnUndoButtonClicked()
+    {
+        GameManager.Instance.UndoLastMove();
+        ShrinkButton(undoButton, true);
+    }
     
     private void OnNextLevelButtonClicked()
     {
@@ -355,6 +367,33 @@ public class UIManager : MonoBehaviour
             button.transform.localScale = new Vector3(originalScale.x * shrinkAmount, originalScale.y * shrinkAmount, originalScale.z * shrinkAmount);
         }else{
             button.transform.localScale = new Vector3(originalScale.x / shrinkAmount, originalScale.y / shrinkAmount, originalScale.z / shrinkAmount);
+        }
+    }
+
+    // 更新回退按钮状态
+    public void UpdateUndoButtonState()
+    {
+        if (undoButton != null && GameManager.Instance != null)
+        {
+            bool canUndo = GameManager.Instance.CanUndo();
+            undoButton.interactable = canUndo;
+
+            // 如果有回退步数，可以显示数量
+            int availableSteps = GameManager.Instance.GetAvailableUndoSteps();
+
+            // 可选：更新按钮文本来显示可用回退次数
+            TextMeshProUGUI buttonText = undoButton.GetComponentInChildren<TextMeshProUGUI>();
+            if (buttonText != null)
+            {
+                if (availableSteps > 0)
+                {
+                    buttonText.text = $"回退 ({availableSteps})";
+                }
+                else
+                {
+                    buttonText.text = "回退";
+                }
+            }
         }
     }
 }

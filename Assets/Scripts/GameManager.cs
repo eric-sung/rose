@@ -21,6 +21,10 @@ public class GameManager : MonoBehaviour
     public bool isTimerRuning = false;
     public float shakeAmount = 0.1f;
 
+    [Header("Undo Settings")]
+    public int maxUndoSteps = 10; // 最大回退步数
+    public bool canUndo = true;   // 是否允许回退
+
     [Header("References")]
     public LevelManager levelManager;
     public UIManager uiManager;
@@ -30,6 +34,9 @@ public class GameManager : MonoBehaviour
     // public ShakeData shakeData= null;
 
     private Vector3 deltaPos = Vector3.zero;
+
+    // 移动历史记录系统
+    private Stack<MoveRecord> moveHistory = new Stack<MoveRecord>();
 
     private void Awake()
     {
@@ -60,6 +67,9 @@ public class GameManager : MonoBehaviour
 
         currentLevel = PlayerPrefs.GetInt("currentLevel", 1);
 
+        // 清空移动历史
+        ClearMoveHistory();
+
         LoadLevel(currentLevel);
         InitializeTimer();
     }
@@ -74,6 +84,9 @@ public class GameManager : MonoBehaviour
 
         countdownTime = 300f;
 
+        // 清空移动历史
+        ClearMoveHistory();
+
         // Set moves based on level difficulty
         SetMovesForLevel(levelNumber);
 
@@ -82,7 +95,7 @@ public class GameManager : MonoBehaviour
         {
             levelManager.GenerateLevel(levelNumber);
         }
-        
+
         // 更新PlayerController中的螺丝杆列表
         PlayerController playerController = FindObjectOfType<PlayerController>();
         if (playerController != null)
@@ -96,6 +109,7 @@ public class GameManager : MonoBehaviour
         {
             uiManager.UpdateLevelText(levelNumber);
             uiManager.UpdateMovesText(movesLeft);
+            uiManager.UpdateUndoButtonState();
 
             string timeText = GetTimerText();
             uiManager.UpdateTimerText(timeText);
@@ -222,6 +236,8 @@ public class GameManager : MonoBehaviour
 
     public void RestartLevel()
     {
+        // 清空移动历史记录
+        ClearMoveHistory();
         LoadLevel(currentLevel);
     }
 
@@ -308,5 +324,178 @@ public class GameManager : MonoBehaviour
 
     public void ShakeCamera(){
         mainCamera.DOShakePosition(0.5f, shakeAmount);
+    }
+
+    // 记录移动历史
+    public void RecordMove(List<Screw> movedScrews, ScrewRod sourceRod, ScrewRod targetRod)
+    {
+        MoveRecord record = new MoveRecord(movedScrews, sourceRod, targetRod, movesLeft);
+        moveHistory.Push(record);
+
+        // 限制历史记录数量
+        if (moveHistory.Count > maxUndoSteps)
+        {
+            // 移除最旧的记录
+            Stack<MoveRecord> tempStack = new Stack<MoveRecord>();
+            List<MoveRecord> records = new List<MoveRecord>(moveHistory);
+
+            // 移除最旧的记录
+            records.RemoveAt(records.Count - 1);
+
+            // 重新构建堆栈
+            for (int i = records.Count - 1; i >= 0; i--)
+            {
+                tempStack.Push(records[i]);
+            }
+
+            moveHistory = tempStack;
+        }
+
+        // 更新UI中回退按钮状态
+        if (uiManager != null)
+        {
+            uiManager.UpdateUndoButtonState();
+        }
+    }
+
+    // 回退上一步操作
+    public void UndoLastMove()
+    {
+        if (!canUndo || moveHistory.Count == 0 || isGameOver || isLevelComplete)
+        {
+            return;
+        }
+
+        MoveRecord lastMove = moveHistory.Pop();
+
+        // 找到源和目标螺丝杆
+        ScrewRod sourceRod = FindScrewRodById(lastMove.sourceRodId);
+        ScrewRod targetRod = FindScrewRodById(lastMove.targetRodId);
+
+        if (sourceRod == null || targetRod == null)
+        {
+            Debug.LogError("无法找到源或目标螺丝杆进行回退操作");
+            return;
+        }
+
+        // 执行回退移动
+        StartCoroutine(UndoMoveCoroutine(lastMove, targetRod, sourceRod));
+    }
+
+    private IEnumerator UndoMoveCoroutine(MoveRecord record, ScrewRod currentRod, ScrewRod originalRod)
+    {
+        // 播放回退音效
+        if (audioManager != null)
+        {
+            audioManager.PlayUndoSound();
+        }
+
+        // 获取需要回退的螺丝（按位置倒序，从上到下）
+        List<Screw> screwsToUndo = new List<Screw>();
+        List<int> positions = new List<int>();
+
+        for (int i = record.movedScrews.Count - 1; i >= 0; i--)
+        {
+            ScrewData screwData = record.movedScrews[i];
+
+            // 在当前螺丝杆上找到对应的螺丝
+            Screw screw = FindScrewByData(currentRod, screwData);
+            if (screw != null)
+            {
+                screwsToUndo.Add(screw);
+
+                // 移除螺丝
+                currentRod.RemoveTopScrew();
+                screw.transform.SetParent(null);
+            }
+        }
+
+        // 延迟一帧确保螺丝被正确移除
+        yield return null;
+
+        // 将螺丝移回原螺丝杆
+        for (int i = 0; i < screwsToUndo.Count; i++)
+        {
+            Screw screw = screwsToUndo[i];
+
+            // 计算目标位置
+            int targetPosition = originalRod.GetScrewCount();
+
+            // 添加回原螺丝杆
+            originalRod.AddScrew(screw, targetPosition);
+
+            // 播放放置音效
+            if (audioManager != null && i == screwsToUndo.Count - 1)
+            {
+                audioManager.PlayScrewTightenSound();
+            }
+        }
+
+        // 恢复步数
+        movesLeft = record.moveCount;
+        if (uiManager != null)
+        {
+            uiManager.UpdateMovesText(movesLeft);
+        }
+
+        // 更新回退按钮状态
+        if (uiManager != null)
+        {
+            uiManager.UpdateUndoButtonState();
+        }
+
+        // 重新检查关卡完成状态
+        CheckLevelComplete();
+    }
+
+    private ScrewRod FindScrewRodById(int rodId)
+    {
+        ScrewRod[] allRods = FindObjectsOfType<ScrewRod>();
+        foreach (ScrewRod rod in allRods)
+        {
+            if (rod.rodId == rodId)
+            {
+                return rod;
+            }
+        }
+        return null;
+    }
+
+    private Screw FindScrewByData(ScrewRod rod, ScrewData data)
+    {
+        List<Screw> screws = rod.GetScrews();
+        foreach (Screw screw in screws)
+        {
+            if (screw != null &&
+                screw.GetColorIndex() == data.colorIndex &&
+                screw.GetColorName() == data.colorName)
+            {
+                return screw;
+            }
+        }
+        return null;
+    }
+
+    // 清空移动历史
+    public void ClearMoveHistory()
+    {
+        moveHistory.Clear();
+
+        if (uiManager != null)
+        {
+            uiManager.UpdateUndoButtonState();
+        }
+    }
+
+    // 检查是否可以回退
+    public bool CanUndo()
+    {
+        return canUndo && moveHistory.Count > 0 && !isGameOver && !isLevelComplete;
+    }
+
+    // 获取可回退步数
+    public int GetAvailableUndoSteps()
+    {
+        return moveHistory.Count;
     }
 }

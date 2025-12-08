@@ -32,6 +32,7 @@ public class AudioManager : MonoBehaviour
     public string gameOverSound = "GameOver";
     public string buttonClickSound = "ButtonClick";
     public string singleCompleteSound = "SingleComplete";
+    public string undoSound = "Undo"; // 回退操作音效
     
     private void Awake()
     {
@@ -143,5 +144,10 @@ public class AudioManager : MonoBehaviour
     public void PlayScrewTightenSound()
     {
         PlaySound(screwTightenSound);
+    }
+
+    public void PlayUndoSound()
+    {
+        PlaySound(undoSound);
     }
 }

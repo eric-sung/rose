@@ -466,9 +466,12 @@ public class PlayerController : MonoBehaviour
             ePos.y +=3;
             GameManager.Instance.RodComplete(ePos,screw.screwColor);
         }
+        // 记录移动历史
+        GameManager.Instance.RecordMove(removedScrews, sourceRod, targetRod);
+
         // 检查关卡是否完成
         GameManager.Instance.CheckLevelComplete();
-        
+
         isMoving = false;
 
          

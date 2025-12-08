@@ -373,6 +373,7 @@
 "Assets/Scripts/ButtonScript.cs"
 "Assets/Scripts/GameManager.cs"
 "Assets/Scripts/LevelManager.cs"
+"Assets/Scripts/MoveRecord.cs"
 "Assets/Scripts/ParticleEffectManager.cs"
 "Assets/Scripts/PlayerController.cs"
 "Assets/Scripts/Screw.cs"
